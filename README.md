@@ -2,6 +2,8 @@
 
 Mochi — sticky notes for the web. Draggable sticky notes on any webpage. Saved locally, per site. No accounts, no sync.
 
+<img width="1280" height="800" alt="mochi1" src="https://github.com/user-attachments/assets/ae6ddc12-1a40-482e-ad1d-aacfe24b0c8e" />
+
 ## Build
 
 ```

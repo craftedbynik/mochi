@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mochi — dev harness</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Georgia, 'Times New Roman', serif;
+      background: #fff;
+      color: #222;
+      line-height: 1.65;
+    }
+    main { max-width: 640px; margin: 0 auto; padding: 72px 24px 160px; }
+    h1 { font-family: -apple-system, sans-serif; font-size: 34px; line-height: 1.15; letter-spacing: -0.02em; }
+    .meta { font-family: -apple-system, sans-serif; font-size: 13px; color: #888; margin: 12px 0 36px; }
+    p { margin-bottom: 20px; font-size: 18px; }
+    h2 { font-family: -apple-system, sans-serif; font-size: 22px; margin: 36px 0 12px; }
+    #drop-note {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      font-family: -apple-system, sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid rgb(0 0 0 / 0.1);
+      background: #fff;
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06);
+      transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 160ms ease;
+    }
+    #drop-note:hover { box-shadow: 0 2px 4px rgb(0 0 0 / 0.08), 0 8px 20px rgb(0 0 0 / 0.08); }
+    #drop-note:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>The Quiet Persistence of Paper</h1>
+    <p class="meta">Dev harness · content script running against a chrome.storage shim</p>
+    <p>There is a reason the sticky note survived every wave of productivity software: it lives exactly where the work is. It does not ask you to open an app, name a document, or choose a folder. You write, you stick, you move on.</p>
+    <h2>Margins are where thinking happens</h2>
+    <p>Annotations in book margins predate the printing press. The margin note is fast, spatial, and bound to its context — three properties most digital tools trade away for structure and sync.</p>
+    <p>A note pinned to a page is worth more than the same words in a distant list, because the page itself is the retrieval cue. You come back, and the thought is already waiting where you left it.</p>
+    <h2>Try it</h2>
+    <p>Press <strong>⌃⌥N</strong> (or the + button, bottom right) to drop a note. Click into it for the format bar, drag it, reload the page to see it persist.</p>
+  </main>
+  <script src="dev-shim.js"></script>
+  <script src="content.js"></script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  width: 280px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+  background: #FAF9F6;
+  color: #23211C;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pp {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 18px 12px;
+}
+
+.pp-logo {
+  height: 22px;
+  align-self: flex-start;
+  margin-bottom: 18px;
+}
+
+/* Shortcut — caps mirror the onboarding keys and depress on real key presses */
+.pp-keys {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pp-kbd {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  display: grid;
+  place-items: center;
+  background: #1C1C1E;
+  color: #F5F5F5;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    transform 90ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 90ms ease,
+    color 90ms ease;
+}
+
+.pp-kbd[data-on="true"] {
+  transform: translateY(2px);
+  background: #FFB500;
+  color: #1C1C1E;
+}
+
+.pp-hint {
+  margin-left: 6px;
+  font-size: 13px;
+  color: #6F6A5F;
+}
+
+/* Toggle card */
+.pp-card {
+  margin-top: 16px;
+  padding: 12px 12px 12px 14px;
+  background: #FFFFFF;
+  border: 1px solid #EDEAE3;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pp-title {
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+}
+
+.pp-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #8E897D;
+  text-wrap: pretty;
+}
+
+.pp-switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #DAD6CC;
+  transition: background-color 180ms ease;
+}
+
+.pp-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  /* overshoot settle on the knob */
+  transition: translate 220ms cubic-bezier(0.3, 1.35, 0.45, 1);
+}
+
+.pp-switch:active::after { width: 22px; }
+
+.pp-switch[aria-checked="true"] { background: #FFB500; }
+.pp-switch[aria-checked="true"]::after { translate: 14px 0; }
+.pp-switch[aria-checked="true"]:active::after { translate: 12px 0; }
+
+.pp-empty {
+  margin-top: 16px;
+  padding: 14px;
+  background: #FFFFFF;
+  border: 1px solid #EDEAE3;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #8E897D;
+}
+
+/* Footer */
+.pp-foot {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid #EDEAE3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #A8A396;
+}
+
+/* Entrance: quiet staggered rise */
+.pp > * {
+  opacity: 0;
+  translate: 0 4px;
+  animation: pp-in 240ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+.pp > *:nth-child(1) { animation-delay: 0ms; }
+.pp > *:nth-child(2) { animation-delay: 40ms; }
+.pp > *:nth-child(3) { animation-delay: 80ms; }
+.pp > *:nth-child(4) { animation-delay: 120ms; }
+
+@keyframes pp-in {
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp > * { animation: pp-fade 120ms ease-out forwards; translate: 0 0; }
+  @keyframes pp-fade { to { opacity: 1; } }
+  .pp-kbd, .pp-switch, .pp-switch::after { transition: none; }
+}

@@ -1,0 +1,604 @@
+/* Sticky note UI — lives in a shadow root on pages, light DOM on onboarding. */
+
+.sn-layer,
+.sn-layer * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.sn-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2147483647;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis: none;
+}
+
+.sn-note {
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  pointer-events: auto;
+}
+
+.sn-dragging,
+.sn-dragging .sn-card,
+.sn-dragging .sn-text {
+  cursor: grabbing;
+}
+
+/* --tilt follows drag velocity, --lift is the pick-up scale. The 160ms ease-out
+   makes the tilt trail the pointer (follow-through); the 340ms overshoot curve
+   is the settle when the note is dropped. */
+.sn-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--c, #FFB500);
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.05);
+  cursor: grab;
+  transform: rotate(var(--tilt, 0deg)) scale(var(--lift, 1));
+  transition:
+    transform 340ms cubic-bezier(0.3, 1.35, 0.45, 1),
+    background-color 200ms ease;
+}
+
+.sn-dragging .sn-card {
+  transition: background-color 200ms ease; /* transform is driven by the rAF spring */
+  will-change: transform;
+}
+
+/* Rest and lifted shadows are two layers crossfaded on opacity (compositable)
+   instead of animating box-shadow (paint). */
+.sn-card::before,
+.sn-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+  transition: opacity 200ms ease;
+}
+
+.sn-card::before {
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 0.06),
+    0 3px 8px rgb(0 0 0 / 0.09),
+    0 10px 22px rgb(0 0 0 / 0.05);
+}
+
+.sn-card::after {
+  box-shadow:
+    0 4px 8px rgb(0 0 0 / 0.08),
+    0 14px 28px rgb(0 0 0 / 0.15),
+    0 28px 56px rgb(0 0 0 / 0.12);
+  opacity: 0;
+}
+
+.sn-dragging .sn-card::before { opacity: 0; }
+.sn-dragging .sn-card::after { opacity: 1; }
+
+/* Entrances. Fresh notes pop (scale 0.9 → 1.02 → 1, never from 0); notes loaded
+   with the page fade in gently, staggered via --enter-delay. */
+@keyframes sn-pop {
+  0%   { transform: scale(0.9) translateY(4px); opacity: 0; }
+  60%  { transform: scale(1.02) translateY(-1px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.sn-enter-pop .sn-card {
+  animation: sn-pop 300ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes sn-fade-in {
+  from { transform: scale(0.97); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+.sn-enter-fade .sn-card {
+  animation: sn-fade-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+
+/* Exit: quicker and softer than the enter, ease-in. */
+@keyframes sn-exit {
+  to { transform: scale(0.93) translateY(4px); opacity: 0; }
+}
+
+.sn-leaving { pointer-events: none; }
+
+.sn-leaving .sn-card {
+  animation: sn-exit 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Text */
+.sn-text {
+  position: absolute;
+  inset: 28px 12px 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: rgb(0 0 0 / 0.8);
+  caret-color: rgb(0 0 0 / 0.75);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  cursor: text;
+}
+
+.sn-text:empty::before {
+  content: attr(data-placeholder);
+  color: rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.sn-text-m { font-size: 18px; line-height: 1.45; }
+.sn-text-l { font-size: 23px; line-height: 1.35; }
+
+.sn-text ul,
+.sn-text ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.sn-text li { margin: 2px 0; }
+
+.sn-align-left { text-align: left; }
+.sn-align-center { text-align: center; }
+.sn-align-right { text-align: right; }
+
+.sn-text::selection,
+.sn-text *::selection {
+  background: rgb(0 0 0 / 0.16);
+}
+
+.sn-text::-webkit-scrollbar { width: 8px; }
+.sn-text::-webkit-scrollbar-track { background: transparent; }
+.sn-text::-webkit-scrollbar-thumb {
+  background: rgb(0 0 0 / 0.14);
+  border-radius: 4px;
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+
+/* Reduced motion: keep opacity, drop movement */
+@keyframes sn-fade-only-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sn-fade-only-out { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-card {
+    transition: background-color 200ms ease;
+  }
+  .sn-dragging .sn-card { --lift: 1; }
+  .sn-enter-pop .sn-card,
+  .sn-enter-fade .sn-card {
+    animation: sn-fade-only-in 150ms ease-out both;
+  }
+  .sn-leaving .sn-card {
+    animation: sn-fade-only-out 120ms ease-in both;
+  }
+  .sn-toolbar,
+  .sn-pop {
+    animation: sn-fade-only-in 100ms ease-out both;
+  }
+}
+
+/* Floating format bar — appears while the note is being edited */
+.sn-toolbar {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  translate: calc(-50% + var(--tb-shift, 0px)) 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  background: #1E1F24;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.09),
+    0 2px 6px rgb(0 0 0 / 0.18),
+    0 12px 32px rgb(0 0 0 / 0.24);
+  white-space: nowrap;
+  cursor: default;
+  transform-origin: bottom center;
+  animation: sn-tb-in 140ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes sn-tb-in {
+  from { opacity: 0; transform: scale(0.96) translateY(3px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.sn-toolbar-below {
+  bottom: auto;
+  top: calc(100% + 10px);
+  transform-origin: top center;
+  animation-name: sn-tb-in-below;
+}
+
+@keyframes sn-tb-in-below {
+  from { opacity: 0; transform: scale(0.96) translateY(-3px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.sn-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.85);
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.sn-tb-btn.is-wide { padding: 0 8px; }
+
+/* end buttons hug the pill: outer side fully rounded + extra outer padding */
+.sn-tb-btn.is-edge-left {
+  /* exact cap radius (height/2): a 999px value here makes Chrome rescale
+     ALL corners, crushing the 8px inner ones to ~0 */
+  border-radius: 15px 8px 8px 15px;
+  padding: 0 6px 0 11px;
+}
+
+.sn-tb-btn.is-edge-right {
+  border-radius: 8px 15px 15px 8px;
+  padding: 0 11px 0 6px;
+}
+
+.sn-tb-btn.is-danger:hover {
+  background-color: #F23F3A;
+  color: #FFFFFF;
+}
+
+.sn-tb-btn:hover {
+  background-color: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255 / 0.95);
+}
+
+.sn-tb-btn.is-down { transform: scale(0.96); }
+
+.sn-tb-btn.is-active {
+  background-color: rgb(255 255 255 / 0.14);
+  color: #FFFFFF;
+}
+
+.sn-tb-sep {
+  width: 1px;
+  height: 18px;
+  background: rgb(255 255 255 / 0.12);
+  margin: 0 4px;
+  flex: none;
+}
+
+.sn-tb-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+  transition: background-color 200ms ease;
+}
+
+.sn-tb-sizelabel {
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  min-width: 52px;
+  text-align: left;
+}
+
+.sn-tb-chev { opacity: 0.55; flex: none; }
+
+/* Popovers hanging off the toolbar */
+.sn-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  background: #1E1F24;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.09),
+    0 2px 6px rgb(0 0 0 / 0.18),
+    0 12px 32px rgb(0 0 0 / 0.24);
+  transform-origin: bottom left;
+  animation: sn-tb-in 130ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.sn-toolbar-below .sn-pop {
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform-origin: top left;
+  animation-name: sn-tb-in-below;
+}
+
+.sn-pop-colors {
+  left: 0;
+  display: flex;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 999px;
+}
+
+.sn-pop-dot {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  transition:
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 120ms ease;
+}
+
+.sn-pop-dot:hover { transform: scale(1.18); }
+.sn-pop-dot:active { transform: scale(1.05); }
+
+.sn-pop-dot[data-active="true"] {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.2),
+    0 0 0 2px #1E1F24,
+    0 0 0 3.5px rgb(255 255 255 / 0.9);
+}
+
+.sn-pop-align {
+  right: 40px;
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+}
+
+.sn-pop-size {
+  left: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px;
+  min-width: 132px;
+}
+
+.sn-pop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.9);
+  font-size: 13px;
+  font-weight: 450;
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 120ms ease;
+}
+
+.sn-pop-item:hover { background-color: rgb(255 255 255 / 0.08); }
+.sn-pop-item:active { background-color: rgb(255 255 255 / 0.12); }
+
+/* Floating quick-drop button */
+.sn-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: #1C1C1E;
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  z-index: 2147483647;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 2px 6px rgb(0 0 0 / 0.2),
+    0 10px 24px rgb(0 0 0 / 0.18);
+  animation: sn-fab-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  /* release springs back with overshoot = bouncy */
+  transition:
+    transform 280ms cubic-bezier(0.3, 1.65, 0.5, 1),
+    box-shadow 200ms ease,
+    background-color 150ms ease;
+}
+
+@keyframes sn-fab-in {
+  from { opacity: 0; transform: scale(0.8); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.sn-fab:hover {
+  background: #2A2A2C;
+  transform: scale(1.06);
+}
+
+.sn-fab:active {
+  transform: scale(0.85);
+  transition-duration: 80ms;
+}
+
+/* click: squash, overshoot, settle */
+@keyframes sn-fab-pop {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(0.92); }
+  70%  { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+/* keep sn-fab-in in the list — dropping it mid-flight would cancel its
+   fill and replay the entrance fade (a visible blink) when the class clears */
+.sn-fab.sn-fab-bounce {
+  animation:
+    sn-fab-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both,
+    sn-fab-pop 260ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-fab {
+    animation: sn-fade-only-in 150ms ease-out both;
+    transition: background-color 150ms ease;
+  }
+  .sn-fab.sn-fab-bounce { animation: none; }
+}
+
+/* Secondary FAB: delete-all, revealed only when the site has notes */
+.sn-fab-secondary {
+  position: fixed;
+  right: 20px;
+  bottom: 78px;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: rgb(0 0 0 / 0.55);
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  z-index: 2147483647;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.07),
+    0 1px 3px rgb(0 0 0 / 0.1),
+    0 6px 16px rgb(0 0 0 / 0.1);
+  animation: sn-fab-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  transition:
+    transform 240ms cubic-bezier(0.3, 1.65, 0.5, 1),
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.sn-fab-secondary:hover {
+  color: #F23F3A;
+  background: color-mix(in oklab, #F23F3A, white 94%);
+  transform: scale(1.06);
+}
+
+.sn-fab-secondary:active {
+  transform: scale(0.96);
+  transition-duration: 80ms;
+}
+
+/* Confirm modal */
+.sn-modal-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.3);
+  pointer-events: auto;
+  z-index: 2147483647;
+  animation: sn-fade-only-in 160ms ease-out both;
+}
+
+.sn-modal {
+  width: 300px;
+  padding: 18px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+    0 4px 12px rgb(0 0 0 / 0.12),
+    0 24px 60px rgb(0 0 0 / 0.25);
+  animation: sn-modal-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes sn-modal-in {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.sn-modal-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #1F1E1A;
+  text-wrap: balance;
+}
+
+.sn-modal-sub {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6F6A5F;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.sn-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.sn-btn {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 120ms ease;
+}
+
+.sn-btn:active { transform: scale(0.96); }
+
+.sn-btn:focus-visible {
+  outline: 2px solid rgb(0 0 0 / 0.4);
+  outline-offset: 1px;
+}
+
+.sn-btn-secondary {
+  background: rgb(0 0 0 / 0.06);
+  color: #1F1E1A;
+}
+
+.sn-btn-secondary:hover { background: rgb(0 0 0 / 0.09); }
+
+.sn-btn-danger {
+  background: #F23F3A;
+  color: #FFFFFF;
+}
+
+.sn-btn-danger:hover { background: color-mix(in oklab, #F23F3A, black 10%); }
+
+.sn-btn-danger:focus-visible { outline-color: #F23F3A; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-fab-secondary {
+    animation: sn-fade-only-in 150ms ease-out both;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .sn-modal-overlay { animation-duration: 1ms; }
+  .sn-modal { animation: sn-fade-only-in 120ms ease-out both; }
+}
